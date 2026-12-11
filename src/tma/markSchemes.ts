@@ -34,6 +34,21 @@ const tma01: MarkScheme = {
 
 // TMA 02
 const tma02: MarkScheme = {
+  'Q1a': {'fail': 0, 'distinction': 2},
+  'Q1b': {'fail': 0, 'distinction': 2},
+  'Q1c': {'fail': 0, 'distinction': 2},
+  'Q2a': {'fail': 0, 'bare pass': 5, 'pass': 6, 'merit': 10, 'distinction': 15},
+  'Q2b': {'fail': 0, 'bare pass': 4, 'pass': 5, 'merit': 8, 'distinction': 12},
+  'Q3a': {'fail': 0, 'bare pass': 1, 'merit': 2, 'distinction': 3},
+  'Q3b': {'fail': 0, 'bare pass': 4, 'pass': 5, 'merit': 8, 'distinction': 12},
+  'Q3c': {'fail': 0, 'bare pass': 2, 'distinction': 4},
+  'Q4a': {'fail': 0, 'bare pass': 2, 'distinction': 4},
+  'Q4b': {'fail': 0, 'bare pass': 2, 'distinction': 4},
+  'Q5a': {'fail': 0, 'bare pass': 3, 'pass': 4, 'merit': 7, 'distinction': 10},
+  'Q5b': {'fail': 0, 'bare pass': 3, 'merit': 5, 'distinction': 7},
+  'Q6a': {'fail': 0, 'bare pass': 3, 'merit': 5, 'distinction': 7},
+  'Q6b': {'fail': 0, 'bare pass': 3, 'pass': 4, 'merit': 7, 'distinction': 10},
+  'Q6c': {'fail': 0, 'bare pass': 3, 'distinction': 6}
 };
 
 // TMA 03

@@ -11,6 +11,8 @@ import { PathExt } from '@jupyterlab/coreutils';   // add at the top of the file
 import { Contents } from '@jupyterlab/services';
 import { getBundledPython } from '../utils/bundledPython';
 import { tmaPythonFiles } from '../tma/pythonFiles';
+import { getBundledBinary } from '../utils/bundledBinary';
+import { tmaBinaryFiles } from '../tma/binaryFiles';
 
 export function registerPrepForMarking(ctx: IM269Context): void {
   const { app } = ctx;
@@ -41,6 +43,14 @@ export function registerPrepForMarking(ctx: IM269Context): void {
           });
           return;
         }
+        // Ask whether the student (ANSWER) cells should be run during the prep.
+        // Cancel / closing the dialog counts as "No".
+        const runStudentCells = (await showDialog({
+          title: 'Run student cells?',
+          body: 'Do you want to execute the student (ANSWER) cells while preparing this notebook?',
+          buttons: [Dialog.cancelButton({ label: 'No' }), Dialog.okButton({ label: 'Yes' })]
+        })).button.accept;
+
         // Am I in a "Marked" folder? If so I don't need to make it and copy the file in.
         const folder = PathExt.dirname(currentWidget.context.path);   // 'students/A1234567'
         const folderName = PathExt.basename(folder);                  // 'A1234567'
@@ -82,41 +92,13 @@ export function registerPrepForMarking(ctx: IM269Context): void {
 
         }
 
-        // If we're not *in* Marking, copy the file into marking.
-        if (!inMarkedFolder) {
-          // Copy this notebook's content into the Marked folder
-          const markedPath = PathExt.join(folder, 'Marked', PathExt.basename(currentWidget.context.path));
-          const content = currentWidget.context.model.toJSON();
-          await app.serviceManager.contents.save(markedPath, { type: 'notebook', format: 'json', content });
-
-          // Close this one and open the copy instead
-          currentWidget.close();
-          // A kernel left over from an earlier Marked folder at this path (e.g. one that
-          // was deleted) would be reused and run in the old folder, so shut it down first
-          const oldSession = await app.serviceManager.sessions.findByPath(markedPath);
-          if (oldSession) {
-            await app.serviceManager.sessions.shutdown(oldSession.id);
-          }
-          const newWidget = await app.commands.execute('docmanager:open', {
-            path: markedPath,
-            factory: 'Notebook'
-          }) as NotebookPanel;
-          await newWidget.context.ready;
-          await newWidget.sessionContext.ready;
-          app.shell.activateById(newWidget.id);
-          // Move the file browser into the Marked folder too
-          await app.commands.execute('filebrowser:go-to-path', {
-            path: PathExt.join(folder, 'Marked'),
-            dontShowBrowser: true
-          });
-          currentWidget = newWidget;
-          notebook = newWidget.content;
-        }
-
-        // Copy any images from the folder above into Marked, skipping any already there
+        // Copy the images, Python files and binary files into the Marked folder
+        // BEFORE the notebook is opened there. Markdown images are rendered when
+        // the notebook opens, so the files must already exist by then.
         const contents = app.serviceManager.contents;
-        const markedDir = PathExt.dirname(currentWidget.context.path);
-        const parentDir = PathExt.dirname(markedDir);
+        const markedDir = inMarkedFolder ? folder : PathExt.join(folder, 'Marked');
+        // The student's folder, where the images live (one level up when already in Marked)
+        const parentDir = inMarkedFolder ? PathExt.dirname(folder) : folder;
         const imagePattern = /\.(jpe?g|png|webp)$/i;
         const parentListing = await contents.get(parentDir, { content: true });
         const markedListing = await contents.get(markedDir, { content: true });
@@ -165,6 +147,61 @@ export function registerPrepForMarking(ctx: IM269Context): void {
           }
         }
 
+        // Write a binary (or other non-Python) file bundled with the tool into
+        // the Marked folder, replacing any existing copy. Returns false (after
+        // telling the user) if it couldn't.
+        const addBinaryFile = async (filename: string): Promise<boolean> => {
+          const content = getBundledBinary(filename);
+          if (content === undefined) {
+            await showDialog({
+              title: 'Binary file missing',
+              body: `"${filename}" is listed for this TMA but is not in src/binary_files/.`,
+              buttons: [Dialog.okButton()]
+            });
+            return false;
+          }
+          await contents.save(PathExt.join(markedDir, filename), { type: 'file', format: 'base64', content });
+          return true;
+        };
+
+        // Add the binary files this TMA needs
+        for (const filename of tmaBinaryFiles[tmaNumber] ?? []) {
+          if (!(await addBinaryFile(filename))) {
+            return;
+          }
+        }
+
+        // If we're not *in* Marking, copy the file into marking.
+        if (!inMarkedFolder) {
+          // Copy this notebook's content into the Marked folder
+          const markedPath = PathExt.join(folder, 'Marked', PathExt.basename(currentWidget.context.path));
+          const content = currentWidget.context.model.toJSON();
+          await app.serviceManager.contents.save(markedPath, { type: 'notebook', format: 'json', content });
+
+          // Close this one and open the copy instead
+          currentWidget.close();
+          // A kernel left over from an earlier Marked folder at this path (e.g. one that
+          // was deleted) would be reused and run in the old folder, so shut it down first
+          const oldSession = await app.serviceManager.sessions.findByPath(markedPath);
+          if (oldSession) {
+            await app.serviceManager.sessions.shutdown(oldSession.id);
+          }
+          const newWidget = await app.commands.execute('docmanager:open', {
+            path: markedPath,
+            factory: 'Notebook'
+          }) as NotebookPanel;
+          await newWidget.context.ready;
+          await newWidget.sessionContext.ready;
+          app.shell.activateById(newWidget.id);
+          // Move the file browser into the Marked folder too
+          await app.commands.execute('filebrowser:go-to-path', {
+            path: PathExt.join(folder, 'Marked'),
+            dontShowBrowser: true
+          });
+          currentWidget = newWidget;
+          notebook = newWidget.content;
+        }
+
         // Insert initial code cell
         notebook.activeCellIndex = 0;
         notebook.activate();
@@ -194,22 +231,30 @@ export function registerPrepForMarking(ctx: IM269Context): void {
             notebook.activeCellIndex = i;
             await runActiveCell(app, notebook);
           }
-          if (questionValue !== undefined) {
+          // If the user said yes, run student cells in order as the loop reaches them.
+          // (runActiveCell skips ANSWER cells, so run this one directly.)
+          if (celltype == 'ANSWER' && runStudentCells && currentCell.model.type === 'code') {
+            notebook.deselectAll();
             notebook.activeCellIndex = i;
-            await app.commands.execute('notebook:insert-cell-below');
-            let insertedCell = notebook.activeCell;
-            if (insertedCell && insertedCell.model.type === 'code') {
-              (insertedCell as CodeCell).model.sharedModel.setSource(`# Marking Form
+            await app.commands.execute('notebook:run-cell');
+          }
+          if (questionValue !== undefined) {
+            if (!questionValue.endsWith('_')) {
+              notebook.activeCellIndex = i;
+              await app.commands.execute('notebook:insert-cell-below');
+              let insertedCell = notebook.activeCell;
+              if (insertedCell && insertedCell.model.type === 'code') {
+                (insertedCell as CodeCell).model.sharedModel.setSource(`# Marking Form
 generate_radio_buttons(${JSON.stringify(questionValue)})`);
-              insertedCell.model.setMetadata('CELLTYPE','MARKCODE');
-            }
-            await runActiveCell(app, notebook);
-            i++; // Skip over inserted cell to avoid infinite loop
-            
+                insertedCell.model.setMetadata('CELLTYPE','MARKCODE');
+              }
+              await runActiveCell(app, notebook);
+              i++; // Skip over inserted cell to avoid infinite loop
+            }            
             notebook.activeCellIndex = i;
             await app.commands.execute('notebook:insert-cell-below');
             await app.commands.execute('notebook:change-cell-to-markdown');
-            insertedCell = notebook.activeCell;
+            const insertedCell = notebook.activeCell;
             if (insertedCell && insertedCell.model.type === 'markdown') {
               //console.log('markdown cell being metadatad');
               (insertedCell as CodeCell).model.sharedModel.setSource(`Feedback:`);
