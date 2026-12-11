@@ -6,6 +6,11 @@ export const testCalls: Record<number, Record<string, string>> = {
     'Q4a' : `# TUTOR TESTS\nprint('Tutor Tests')\ntest(test_browser_history, tma01_q4a_test_table)`,
   },
   2: {
+    'Q2a' : `# TUTOR TESTS\nprint('Tutor Tests')\ntma02_al_q2a()`,
+    'Q4a' : `# TUTOR TESTS\nprint('Tutor Tests')\ntma02_al_q4a(cyclic_map)`,
+    'Q4b' : `# TUTOR TESTS\nprint('Tutor Tests')\ntma02_al_q4b(double_map)`,
+    'Q5a' : `# TUTOR TESTS\nprint('Tutor Tests')\ntma02_al_q5a()`,
+    'Q6b' : `# TUTOR TESTS\nprint('Tutor Tests')\ntma02_al_q6b()`,
   },
   3: {
   }

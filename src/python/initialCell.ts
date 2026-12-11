@@ -40,7 +40,7 @@ def generate_radio_buttons(question_id: str) -> None:
     """Create radio buttons linked to stored_answers, updating a Markdown cell."""
     if question_id not in question_marks:
         raise ValueError(f"Question {question_id} not found in dictionary") # allowed
-    previous_selection = question_marks[question_id].get("awarded")
+    previous_selection = question_marks[question_id].get("awarded") # allowed
 
     # Create radio buttons
     radio_buttons = widgets.RadioButtons( # allowed
@@ -98,7 +98,7 @@ def create_summary_table() -> None:
     bands = []
     for band in MARK_BANDS:
         used = False
-        for values in question_marks.values():
+        for values in question_marks.values(): # allowed
             if band in values:
                 used = True
         if used:
@@ -111,7 +111,7 @@ def create_summary_table() -> None:
 
     # Loop through the dictionary to populate rows
     for question, values in question_marks.items():
-        awarded = values.get("awarded", None)
+        awarded = values.get("awarded", None) # allowed
 
         # If marked is None, highlight the cell
         awarded_display = awarded if awarded else "Not Awarded" # allowed

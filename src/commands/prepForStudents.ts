@@ -45,7 +45,8 @@ export function registerPrepForStudents(ctx: IM269Context): void {
           const celltype = meta['CELLTYPE'];
           // Do something with each cell
           console.log(`Cell ${i} type: ${cell.model.type} - ${celltype}`);
-          if (celltype == 'SECREF' || celltype == 'SOLUTION' || celltype == 'GRADING') {
+          if (celltype == 'SECREF' || celltype == 'SOLUTION' || celltype == 'GRADING' ||
+              celltype == 'GUIDANCE' || celltype == 'FEEDBACK') {
             notebook.activeCellIndex = i;
             await app.commands.execute('notebook:delete-cell');
             console.log('... deleted.');
