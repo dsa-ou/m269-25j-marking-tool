@@ -15,6 +15,8 @@ export function registerAlTests(ctx: IM269Context): void {
     caption: 'M269 AL Tests',
 
     execute: async (args: any) => {
+      // Only true when called from prep with the tutor's "Yes" to running student cells.
+      const runStudentCells = args?.runStudentCells === true;
       const currentWidget = notebookTracker.currentWidget;
       const notebookPath = currentWidget?.context.path ?? ""
       console.log("Notebook path:", notebookPath);
@@ -68,6 +70,19 @@ export function registerAlTests(ctx: IM269Context): void {
                   console.log(currentCell.model.type === "code");
                 }
               }
+            }
+          }
+          // 4. Run the TMA code cells, then the student cells if the tutor said yes,
+          // in notebook order. This is after the test calls are in, so each cell runs once.
+          for (let i = 0; i < notebook.widgets.length; i++) {
+            const runCell = notebook.widgets[i];
+            const runMeta = runCell.model.metadata as any;
+            const isTmaCode = runMeta['CELLTYPE'] === 'TMACODE';
+            const isStudent = runMeta['CELLTYPE'] === 'ANSWER' && runStudentCells;
+            if (runCell.model.type === 'code' && (isTmaCode || isStudent)) {
+              notebook.deselectAll();
+              notebook.activeCellIndex = i;
+              await app.commands.execute('notebook:run-cell');
             }
           }
           console.log(code);

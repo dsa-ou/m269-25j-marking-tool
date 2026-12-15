@@ -223,21 +223,8 @@ export function registerPrepForMarking(ctx: IM269Context): void {
           //console.log(i);
           const currentCell = notebook.widgets[i];
           const meta = currentCell.model.metadata as any;
-          const celltype = meta['CELLTYPE'];
-          //console.log(celltype);
           const questionValue = meta['QUESTION'];
           //console.log(questionValue);
-          if (celltype == 'TMACODE') {
-            notebook.activeCellIndex = i;
-            await runActiveCell(app, notebook);
-          }
-          // If the user said yes, run student cells in order as the loop reaches them.
-          // (runActiveCell skips ANSWER cells, so run this one directly.)
-          if (celltype == 'ANSWER' && runStudentCells && currentCell.model.type === 'code') {
-            notebook.deselectAll();
-            notebook.activeCellIndex = i;
-            await app.commands.execute('notebook:run-cell');
-          }
           if (questionValue !== undefined) {
             if (!questionValue.endsWith('_')) {
               notebook.activeCellIndex = i;
@@ -294,7 +281,8 @@ generate_radio_buttons(${JSON.stringify(questionValue)})`);
         // Automatically run the colourise command after prep
         await app.commands.execute(colourise_command);
         // Automatically run AL Tests after colourise
-        await app.commands.execute(al_tests_command);
+        // The AL tests step also runs the TMA code cells, and the student cells if the tutor said yes.
+        await app.commands.execute(al_tests_command, { runStudentCells });
         //console.log('done');
       }
     }
